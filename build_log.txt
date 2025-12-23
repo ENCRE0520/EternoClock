@@ -1,0 +1,67 @@
+﻿> Task :gradle:compileJava NO-SOURCE
+> Task :gradle:compileGroovy UP-TO-DATE
+> Task :gradle:pluginDescriptors UP-TO-DATE
+> Task :gradle:processResources UP-TO-DATE
+> Task :gradle:classes UP-TO-DATE
+> Task :gradle:jar UP-TO-DATE
+.\gradlew.bat : 
+At line:1 char:114
++ ... Path"; Set-Location android; .\gradlew.b
+at assembleDebug 2>&1 | Out-F ...
++                                  ~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandEr 
+   ror
+ 
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* Where:
+Build file 'C:\Users\k1246\AppData\Local\Pub\C
+ache\hosted\pub.dev\package_info_plus-9.0.0\an
+droid\build.gradle' line: 30
+
+* What went wrong:
+A problem occurred evaluating project ':packag
+e_info_plus'.
+> Could not get unknown property 'flutter' for
+ extension 'android' of type com.android.build
+.gradle.LibraryExtension.
+
+* Try:
+> Run with --stacktrace option to get the stac
+k trace.
+> Run with --info or --debug option to get mor
+e log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+==============================================
+================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+A problem occurred configuring project ':packa
+ge_info_plus'.
+> Failed to notify project evaluation listener
+.
+   > Cannot invoke method substring() on null 
+object
+   > compileSdkVersion is not specified. Pleas
+e add it to build.gradle
+
+* Try:
+> Run with --stacktrace option to get the stac
+k trace.
+> Run with --info or --debug option to get mor
+e log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+4 actionable tasks: 4 up-to-date
+==============================================
+================================
+
+BUILD FAILED in 5s
