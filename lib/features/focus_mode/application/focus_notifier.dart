@@ -38,9 +38,28 @@ class FocusNotifier extends Notifier<FocusState> {
     }
   }
 
+  void adjustDuration(int minutesDelta) {
+    if (state.status != FocusStatus.idle &&
+        state.status != FocusStatus.completed) {
+      return;
+    }
+
+    final newDuration = state.initialDurationSeconds + (minutesDelta * 60);
+    // Minimum 5 minutes
+    if (newDuration < 5 * 60) return;
+
+    state = state.copyWith(
+      initialDurationSeconds: newDuration,
+      remainingSeconds: newDuration,
+    );
+  }
+
   void stopTimer() {
     _stopTimer();
-    state = const FocusState(status: FocusStatus.idle);
+    // Reset to initial duration for the next session
+    state = state.copyWith(
+        status: FocusStatus.idle,
+        remainingSeconds: state.initialDurationSeconds);
   }
 
   void _startTicker() {
