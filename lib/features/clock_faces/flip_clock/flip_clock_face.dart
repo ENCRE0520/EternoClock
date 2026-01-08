@@ -187,8 +187,8 @@ class _FlipCard extends StatefulWidget {
     required this.digit,
     required this.width,
     required this.height,
-    this.duration = const Duration(milliseconds: 450),
-  });
+    Duration duration = const Duration(milliseconds: 450),
+  }) : duration = duration;
 
   @override
   State<_FlipCard> createState() => _FlipCardState();
