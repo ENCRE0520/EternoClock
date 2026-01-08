@@ -85,7 +85,14 @@ class _SoftPopFaceContentState extends State<_SoftPopFaceContent> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Massive font size (increased from 0.6 to 0.85)
-        final fontSize = constraints.maxHeight * 0.85;
+        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+
+        // Massive font size
+        // Landscape: Height limited (0.85 of height)
+        // Portrait: Width limited (0.55 of width, since 2 digits side-by-side)
+        final fontSize = isLandscape
+            ? constraints.maxHeight * 0.85
+            : constraints.maxWidth * 0.55;
 
         // Digits and Separator
         // H H : M M
@@ -112,44 +119,65 @@ class _SoftPopFaceContentState extends State<_SoftPopFaceContent> {
           _ClockItem(minuteStr[1], currentColors[4]),
         ];
 
+        // Generate Widgets first
+        final digitWidgets = items.asMap().entries.map((entry) {
+          final index = entry.key;
+          final item = entry.value;
+
+          // Seed random with index and value so it doesn't jitter every frame
+          // unless value changes. But here we want a stable tilt per "digit position" usually,
+          // or maybe per value?
+          // User said "independent random tilt".
+          // If we use index as seed, the tilt is static per position.
+          // If we use value, it changes when number changes.
+          // Let's use a combination to make it feel alive but not seizures.
+          // Seed with time.minute so ALL angles change every minute.
+          final seed = widget.time.minute * 100 + index;
+          final random = math.Random(seed);
+
+          // Alternating direction based on index AND minute
+          // This ensures it flips every update.
+          double direction = (index + widget.time.minute) % 2 == 0 ? -1.0 : 1.0;
+          double magnitude = (random.nextDouble() * 6 + 3);
+
+          double angle = direction * magnitude * (math.pi / 180);
+
+          return Align(
+            widthFactor: 0.8, // Tighter spacing (overlap)
+            child: _AnimatedDigit(
+              char: item.char,
+              color: item.color,
+              fontSize: fontSize,
+              targetAngle: angle,
+            ),
+          );
+        }).toList();
+
         return Center(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: items.asMap().entries.map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-
-              // Seed random with index and value so it doesn't jitter every frame
-              // unless value changes. But here we want a stable tilt per "digit position" usually,
-              // or maybe per value?
-              // User said "independent random tilt".
-              // If we use index as seed, the tilt is static per position.
-              // If we use value, it changes when number changes.
-              // Let's use a combination to make it feel alive but not seizures.
-              // Seed with time.minute so ALL angles change every minute.
-              final seed = widget.time.minute * 100 + index;
-              final random = math.Random(seed);
-
-              // Alternating direction based on index AND minute
-              // This ensures it flips every update.
-              double direction =
-                  (index + widget.time.minute) % 2 == 0 ? -1.0 : 1.0;
-              double magnitude = (random.nextDouble() * 6 + 3);
-
-              double angle = direction * magnitude * (math.pi / 180);
-
-              return Align(
-                widthFactor: 0.8, // Tighter spacing (overlap)
-                child: _AnimatedDigit(
-                  char: item.char,
-                  color: item.color,
-                  fontSize: fontSize,
-                  targetAngle: angle,
+          child: isLandscape
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: digitWidgets,
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Hour Row
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [digitWidgets[0], digitWidgets[1]],
+                    ),
+                    // Minute Row (skip separator [2])
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [digitWidgets[3], digitWidgets[4]],
+                    ),
+                  ],
                 ),
-              );
-            }).toList(),
-          ),
         );
       },
     );

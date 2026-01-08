@@ -11,36 +11,50 @@ import '../../core/constants/app_durations.dart';
 class ScreenService {
   ScreenService._();
 
-  static bool _isWakelockEnabled = false;
+  static int _wakelockRefCount = 0;
 
   /// Enable screen wakelock (keep screen on)
+  ///
+  /// Increments the reference count. If count moves from 0 to 1, wakelock is enabled.
   static Future<void> enableWakelock() async {
-    if (!_isWakelockEnabled) {
+    _wakelockRefCount++;
+    if (_wakelockRefCount == 1) {
       try {
         await WakelockPlus.enable();
-        debugPrint('Wakelock enabled');
-        _isWakelockEnabled = true;
+        debugPrint('Wakelock enabled (ref count: $_wakelockRefCount)');
       } catch (e) {
         debugPrint('Failed to enable wakelock: $e');
+        // Rollback ref count if failed (optional, but good for consistency)
+        _wakelockRefCount--;
       }
+    } else {
+      debugPrint('Wakelock ref count incremented: $_wakelockRefCount');
     }
   }
 
   /// Disable screen wakelock
+  ///
+  /// Decrements the reference count. If count drops to 0, wakelock is disabled.
   static Future<void> disableWakelock() async {
-    if (_isWakelockEnabled) {
-      try {
-        await WakelockPlus.disable();
-        debugPrint('Wakelock disabled');
-        _isWakelockEnabled = false;
-      } catch (e) {
-        debugPrint('Failed to disable wakelock: $e');
+    if (_wakelockRefCount > 0) {
+      _wakelockRefCount--;
+      if (_wakelockRefCount == 0) {
+        try {
+          await WakelockPlus.disable();
+          debugPrint('Wakelock disabled (ref count: 0)');
+        } catch (e) {
+          debugPrint('Failed to disable wakelock: $e');
+        }
+      } else {
+        debugPrint('Wakelock ref count decremented: $_wakelockRefCount');
       }
+    } else {
+      debugPrint('Wakelock disable called but ref count is already 0');
     }
   }
 
-  /// Check if wakelock is enabled
-  static Future<bool> get isWakelockEnabled async => _isWakelockEnabled;
+  /// Check if wakelock is currently effective
+  static Future<bool> get isWakelockEnabled async => _wakelockRefCount > 0;
 }
 
 /// Burn-in protection state

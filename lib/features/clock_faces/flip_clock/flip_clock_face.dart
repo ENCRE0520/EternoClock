@@ -24,66 +24,80 @@ class FlipClockFace extends ClockFace {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Use constraints for responsive sizing instead of MediaQuery
-        // This ensures proper scaling when inside constrained boxes (like 0.8 viewport)
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
+        final isLandscape = availableWidth > availableHeight;
 
-        // Calculate maximum possible width for the clock
-        // Structure: [H][gap][H] [sep] [M][gap][M]
-        // Total components: 4 cards + 2 card gaps + 1 separator gap
-        // Ratios:
-        // Gap = 0.1 * cardWidth
-        // Separator = 0.4 * cardWidth
-        // Total Width = 4 * cardWidth + 2 * (0.1 * cardWidth) + 0.4 * cardWidth
-        // Total Width = 4.6 * cardWidth
+        // Calculate card dimensions
+        double cardWidth;
 
-        // We want Total Width to be roughly 90% of AVAILABLE width (including padding safe area)
-        final maxCardWidthFromWidth = (availableWidth * 0.9) / 4.6;
+        if (isLandscape) {
+          // Landscape: [H][gap][H] [sep] [M][gap][M] (4.6 widths)
+          // Fit in Width
+          final maxW = (availableWidth * 0.9) / 4.6;
+          // Fit in Height (Height = 1.4 * W)
+          final maxH = (availableHeight * 0.8) / 1.4;
+          cardWidth = math.min(maxW, maxH);
+        } else {
+          // Portrait:
+          // [H][gap][H]
+          //    (gap)
+          // [M][gap][M]
+          // Width: 2 cards + 1 gap (2.1 widths)
+          // Height: 2 card heights + 1 large vertical gap (say 0.5 card width)
 
-        // Height constraint
-        // Card Height = 1.4 * cardWidth
-        // We want Card Height to be roughly 80% of AVAILABLE height
-        final maxCardWidthFromHeight = (availableHeight * 0.8) / 1.4;
+          // Width check:
+          final maxW = (availableWidth * 0.85) / 2.1;
 
-        // Choose the smaller constraint to fit both dimensions
-        final cardWidth =
-            math.min(maxCardWidthFromWidth, maxCardWidthFromHeight);
+          // Height check:
+          // Total H = (1.4 * W) * 2 + (0.5 * W) = 3.3 * W
+          final maxH = (availableHeight * 0.8) / 3.3;
+
+          cardWidth = math.min(maxW, maxH);
+        }
 
         final cardHeight = cardWidth * 1.4;
         final gap = cardWidth * 0.1;
         final separatorGap = cardWidth * 0.4;
+        final verticalGap = cardWidth * 0.2; // Vertical spacing for portrait
+
+        // Components
+        final hourPair = _buildDigitPair(time.hour.toString().padLeft(2, '0'),
+            cardWidth, cardHeight, gap, 'hours');
+
+        final minutePair = _buildDigitPair(
+            time.minute.toString().padLeft(2, '0'),
+            cardWidth,
+            cardHeight,
+            gap,
+            'minutes');
 
         return Container(
           color: Colors.black, // Deep black background
           child: Center(
             child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // HOURS
-                  _buildDigitPair(
-                    time.hour.toString().padLeft(2, '0'),
-                    cardWidth,
-                    cardHeight,
-                    gap,
-                    'hours', // Stable prefix
-                  ),
-
-                  _buildSeparator(cardHeight, separatorGap),
-
-                  // MINUTES
-                  _buildDigitPair(
-                    time.minute.toString().padLeft(2, '0'),
-                    cardWidth,
-                    cardHeight,
-                    gap,
-                    'minutes', // Stable prefix
-                  ),
-                ],
-              ),
+              scrollDirection: isLandscape ? Axis.horizontal : Axis.vertical,
+              child: isLandscape
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        hourPair,
+                        _buildSeparator(cardHeight, separatorGap),
+                        minutePair,
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        hourPair,
+                        SizedBox(height: verticalGap),
+                        minutePair,
+                      ],
+                    ),
             ),
           ),
         );

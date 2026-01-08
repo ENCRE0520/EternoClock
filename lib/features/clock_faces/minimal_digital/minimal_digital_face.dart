@@ -28,11 +28,20 @@ class MinimalDigitalFace extends ClockFace {
       // Assume portrait if width < height, though constraints might change aspect ratio
       final isLandscape = constraints.maxWidth > constraints.maxHeight;
 
-      // Responsive font sizing based on available width
-      final timeFontSize =
-          isLandscape ? availableWidth * 0.20 : availableWidth * 0.22;
+      // Responsive font sizing based on available width/height
+
+      final timeFontSize = isLandscape
+          ? availableWidth * 0.20
+          : availableWidth *
+              0.35; // Larger in portrait since splits into two lines
       final dateFontSize =
-          isLandscape ? availableWidth * 0.035 : availableWidth * 0.04;
+          isLandscape ? availableWidth * 0.035 : availableWidth * 0.05;
+
+      // Time strings
+      final timeStr = time.formattedTime; // "HH:MM"
+      final parts = timeStr.split(':');
+      final hourStr = parts[0];
+      final minuteStr = parts.length > 1 ? parts[1] : '00';
 
       return Container(
         color: AppColors.backgroundDark,
@@ -41,20 +50,57 @@ class MinimalDigitalFace extends ClockFace {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // Time display
-              Text(
-                time.formattedTime,
-                style: TextStyle(
-                  fontFamily: 'GoogleSansFlex',
-                  fontVariations: const [
-                    FontVariation('ROND', 100),
-                    FontVariation('wght', 800),
+              if (isLandscape)
+                Text(
+                  timeStr,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontVariations: const [
+                      FontVariation('ROND', 100),
+                      FontVariation('wght', 800),
+                    ],
+                    fontSize: timeFontSize,
+                    color: AppColors.clockDigit,
+                    letterSpacing: -2,
+                    height: 0.9,
+                  ),
+                )
+              else
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      hourStr,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontVariations: const [
+                          FontVariation('ROND', 100),
+                          FontVariation('wght', 800),
+                        ],
+                        fontSize: timeFontSize,
+                        color: AppColors.clockDigit,
+                        letterSpacing: -2,
+                        height: 0.85,
+                      ),
+                    ),
+                    Text(
+                      minuteStr,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontVariations: const [
+                          FontVariation('ROND', 100),
+                          FontVariation('wght',
+                              800), // Slightly lighter? No, keep consistent
+                        ],
+                        fontSize: timeFontSize,
+                        color: AppColors.clockDigit
+                            .withOpacity(0.7), // Slight fade for minutes?
+                        letterSpacing: -2,
+                        height: 0.85,
+                      ),
+                    ),
                   ],
-                  fontSize: timeFontSize,
-                  color: AppColors.clockDigit,
-                  letterSpacing: -2,
-                  height: 0.9,
                 ),
-              ),
 
               const SizedBox(height: 16),
 

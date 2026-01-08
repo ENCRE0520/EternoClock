@@ -1,7 +1,7 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/services/screen_service.dart';
 import '../../application/focus_notifier.dart';
 import '../../domain/models/focus_state.dart';
 import '../widgets/wavy_circular_progress.dart';
@@ -14,6 +14,20 @@ class FocusScreen extends ConsumerStatefulWidget {
 }
 
 class _FocusScreenState extends ConsumerState<FocusScreen> {
+  double _dragStartY = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ScreenService.enableWakelock();
+  }
+
+  @override
+  void dispose() {
+    ScreenService.disableWakelock();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final focusState = ref.watch(focusProvider);
@@ -25,33 +39,56 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
     return Scaffold(
       backgroundColor: Colors.black, // Ensure dark background as per images
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 500),
-          switchInCurve: Curves.easeOutBack,
-          switchOutCurve: Curves.easeInBack,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: animation.drive(Tween(begin: 0.9, end: 1.0)),
-                child: child,
-              ),
-            );
-          },
-          child: isSetup
-              ? _SetupView(
-                  key: const ValueKey('Setup'),
-                  durationSeconds: focusState.initialDurationSeconds,
-                  onAdjust: notifier.adjustDuration,
-                  onStart: () => notifier.startTimer(
-                      minutes: focusState.initialDurationSeconds ~/ 60),
-                )
-              : _ActiveView(
-                  key: const ValueKey('Active'),
-                  focusState: focusState,
-                  notifier: notifier,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (details) {
+          _dragStartY = details.globalPosition.dy;
+        },
+        onVerticalDragUpdate: (details) {
+          // Optional: Could add visual feedback (drag down effect) here if needed
+        },
+        onVerticalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          final dragDistance = details.globalPosition.dy - _dragStartY;
+          final screenHeight = MediaQuery.of(context).size.height;
+
+          // Swipe UP logic:
+          // 1. Velocity must be negative (upwards) significantly OR
+          // 2. Drag distance must be negative (upwards) significantly
+          // Note: dragDistance is (end - start). If moving UP, end < start, so dragDistance is negative.
+
+          if (velocity < -300 || dragDistance < -screenHeight * 0.15) {
+            Navigator.of(context).pop();
+          }
+        },
+        child: SafeArea(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            switchInCurve: Curves.easeOutBack,
+            switchOutCurve: Curves.easeInBack,
+            transitionBuilder: (child, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: animation.drive(Tween(begin: 0.9, end: 1.0)),
+                  child: child,
                 ),
+              );
+            },
+            child: isSetup
+                ? _SetupView(
+                    key: const ValueKey('Setup'),
+                    durationSeconds: focusState.initialDurationSeconds,
+                    onAdjust: notifier.adjustDuration,
+                    onStart: () => notifier.startTimer(
+                        minutes: focusState.initialDurationSeconds ~/ 60),
+                  )
+                : _ActiveView(
+                    key: const ValueKey('Active'),
+                    focusState: focusState,
+                    notifier: notifier,
+                  ),
+          ),
         ),
       ),
     );
@@ -76,59 +113,87 @@ class _SetupView extends StatelessWidget {
     final minutes = (durationSeconds ~/ 60).toString().padLeft(2, '0');
     final seconds = (durationSeconds % 60).toString().padLeft(2, '0');
 
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+
+        // Common Components
+        final timeText = Text(
+          "$minutes:$seconds",
+          style: const TextStyle(
+            fontFamily: 'GoogleSansFlex',
+            fontVariations: [
+              FontVariation('ROND', 100),
+              FontVariation('wght', 700),
+            ],
+            fontSize: 96,
+            color: Colors.white,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ).animate().fadeIn(duration: 600.ms).slide(
+            begin: const Offset(0, -0.2),
+            end: Offset.zero,
+            curve: Curves.easeOut);
+
+        final minusButton = _CircleButton(
+          icon: Icons.remove,
+          onTap: () => onAdjust(-5),
+        )
+            .animate()
+            .scale(delay: 100.ms, duration: 400.ms, curve: Curves.easeOutBack);
+
+        final plusButton = _CircleButton(
+          icon: Icons.add,
+          onTap: () => onAdjust(5),
+        )
+            .animate()
+            .scale(delay: 200.ms, duration: 400.ms, curve: Curves.easeOutBack);
+
+        final startButton = _CapsuleButton(
+          icon: Icons.play_arrow,
+          onTap: onStart,
+          isPrimary: true,
+        )
+            .animate()
+            .slide(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+                duration: 500.ms,
+                curve: Curves.easeOut)
+            .fadeIn(delay: 300.ms);
+
+        return Center(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _CircleButton(
-                icon: Icons.remove,
-                onTap: () => onAdjust(-5),
-              ).animate().scale(
-                  delay: 100.ms, duration: 400.ms, curve: Curves.easeOutBack),
-              const SizedBox(width: 32),
-              Text(
-                "$minutes:$seconds",
-                style: const TextStyle(
-                  fontFamily: 'GoogleSansFlex',
-                  fontVariations: [
-                    FontVariation('ROND', 100),
-                    FontVariation('wght', 700),
+              if (isLandscape)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    minusButton,
+                    const SizedBox(width: 32),
+                    timeText,
+                    const SizedBox(width: 32),
+                    plusButton,
                   ],
-                  fontSize: 96,
-                  // fontWeight: FontWeight.bold, // Handled by wght variation
-                  color: Colors.white,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ).animate().fadeIn(duration: 600.ms).slide(
-                  begin: const Offset(0, -0.2),
-                  end: Offset.zero,
-                  curve: Curves.easeOut),
-              const SizedBox(width: 32),
-              _CircleButton(
-                icon: Icons.add,
-                onTap: () => onAdjust(5),
-              ).animate().scale(
-                  delay: 200.ms, duration: 400.ms, curve: Curves.easeOutBack),
+                )
+              else ...[
+                // Portrait Layout: Vertical Stack
+                // [ + ]
+                // [ Time ]
+                // [ - ]
+                plusButton,
+                const SizedBox(height: 32),
+                timeText,
+                const SizedBox(height: 32),
+                minusButton,
+              ],
+              const SizedBox(height: 64),
+              startButton,
             ],
           ),
-          const SizedBox(height: 64),
-          _CapsuleButton(
-            icon: Icons.play_arrow,
-            onTap: onStart,
-            isPrimary: true,
-          )
-              .animate()
-              .slide(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                  duration: 500.ms,
-                  curve: Curves.easeOut)
-              .fadeIn(delay: 300.ms),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -150,104 +215,119 @@ class _ActiveView extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 48.0), // Generous padding
-          child: Row(
-            children: [
-              // Left: Wavy Progress
-              Expanded(
-                flex: 4,
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: WavyCircularProgressIndicator(
-                      value: 1.0 - focusState.progress, // Elapsed Time
-                      strokeWidth: 16,
-                      backgroundColor: Colors.white10,
-                      color: Colors.white,
-                      amplitude: 6.0,
-                      frequency: 12,
-                      hasWavyTrack: false, // Smooth background track
-                      shouldAnimate: focusState.status == FocusStatus.running,
-                    ),
-                  ),
-                )
-                    .animate()
-                    .scale(
-                        begin: const Offset(0.8, 0.8),
-                        end: const Offset(1.0, 1.0),
-                        duration: 600.ms,
-                        curve: Curves.easeOutBack)
-                    .fadeIn(),
+        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+
+        // Components
+        final progressIndicator = Expanded(
+          flex: 4,
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: WavyCircularProgressIndicator(
+                value: 1.0 - focusState.progress, // Elapsed Time
+                strokeWidth: 16,
+                backgroundColor: Colors.white10,
+                color: Colors.white,
+                amplitude: 6.0,
+                frequency: 12,
+                hasWavyTrack: false, // Smooth background track
+                shouldAnimate: focusState.status == FocusStatus.running,
               ),
-              const SizedBox(width: 48),
-              // Right: Controls
-              Expanded(
-                flex: 5,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      "$minutes:$seconds",
-                      style: const TextStyle(
-                        fontFamily: 'GoogleSansFlex',
-                        fontVariations: [
-                          FontVariation('ROND', 100),
-                          FontVariation('wght', 700),
-                        ],
-                        fontSize: 96, // Large time text
-                        // fontWeight: FontWeight.bold, // Handled by wght variation
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ).animate().fadeIn(duration: 500.ms).slide(
-                        begin: const Offset(0.2, 0),
-                        end: Offset.zero,
-                        curve: Curves.easeOut),
-                    const SizedBox(height: 32),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _CapsuleButton(
-                          icon: isPaused ? Icons.play_arrow : Icons.pause,
-                          onTap: isPaused
-                              ? () => notifier.startTimer()
-                              : notifier.pauseTimer,
-                          isPrimary: true,
-                          width: 120,
-                        )
-                            .animate()
-                            .slide(
-                                begin: const Offset(0, 1),
-                                end: Offset.zero,
-                                delay: 100.ms,
-                                duration: 400.ms,
-                                curve: Curves.easeOut)
-                            .fadeIn(),
-                        const SizedBox(width: 24),
-                        _CapsuleButton(
-                          icon: Icons.stop,
-                          onTap: notifier.stopTimer,
-                          isPrimary: false,
-                          width: 120,
-                        )
-                            .animate()
-                            .slide(
-                                begin: const Offset(0, 1),
-                                end: Offset.zero,
-                                delay: 200.ms,
-                                duration: 400.ms,
-                                curve: Curves.easeOut)
-                            .fadeIn(),
-                      ],
-                    ),
+            ),
+          )
+              .animate()
+              .scale(
+                  begin: const Offset(0.8, 0.8),
+                  end: const Offset(1.0, 1.0),
+                  duration: 600.ms,
+                  curve: Curves.easeOutBack)
+              .fadeIn(),
+        );
+
+        final controls = Expanded(
+          flex: 5,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                "$minutes:$seconds",
+                style: const TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontVariations: [
+                    FontVariation('ROND', 100),
+                    FontVariation('wght', 700),
                   ],
+                  fontSize: 96, // Large time text
+                  // fontWeight: FontWeight.bold, // Handled by wght variation
+                  color: Colors.white,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
+              ).animate().fadeIn(duration: 500.ms).slide(
+                  begin: const Offset(0.2, 0),
+                  end: Offset.zero,
+                  curve: Curves.easeOut),
+              const SizedBox(height: 32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _CapsuleButton(
+                    icon: isPaused ? Icons.play_arrow : Icons.pause,
+                    onTap: isPaused
+                        ? () => notifier.startTimer()
+                        : notifier.pauseTimer,
+                    isPrimary: true,
+                    width: 120,
+                  )
+                      .animate()
+                      .slide(
+                          begin: const Offset(0, 1),
+                          end: Offset.zero,
+                          delay: 100.ms,
+                          duration: 400.ms,
+                          curve: Curves.easeOut)
+                      .fadeIn(),
+                  const SizedBox(width: 24),
+                  _CapsuleButton(
+                    icon: Icons.stop,
+                    onTap: notifier.stopTimer,
+                    isPrimary: false,
+                    width: 120,
+                  )
+                      .animate()
+                      .slide(
+                          begin: const Offset(0, 1),
+                          end: Offset.zero,
+                          delay: 200.ms,
+                          duration: 400.ms,
+                          curve: Curves.easeOut)
+                      .fadeIn(),
+                ],
               ),
             ],
           ),
+        );
+
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isLandscape ? 48.0 : 24.0,
+            vertical: isLandscape ? 0 : 24.0,
+          ),
+          child: isLandscape
+              ? Row(
+                  children: [
+                    progressIndicator,
+                    const SizedBox(width: 48),
+                    controls,
+                  ],
+                )
+              : Column(
+                  children: [
+                    progressIndicator,
+                    const SizedBox(height: 32),
+                    controls,
+                  ],
+                ),
         );
       },
     );
